@@ -1,0 +1,305 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #ffffff;
+  --surface: #f8fafc;
+  --foreground: #101c2e;
+  --muted: #475569;
+  --line: #e2e8f0;
+  --line-strong: #7b8aa0;
+  /* Fills, logo and large marks. */
+  --accent: #007f77;
+  /* Teal for small text, links and focus rings. Lighter in dark mode to meet AA. */
+  --accent-text: #007f77;
+  --danger: #b42318;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0b1220;
+  --surface: #111c2e;
+  --foreground: #f8fafc;
+  --muted: #94a3b8;
+  --line: #1f2c42;
+  --line-strong: #64748b;
+  --accent-text: #2ba69c;
+  --danger: #f97066;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-danger: var(--danger);
+  --color-navy: #101c2e;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  --text-hero: clamp(2.125rem, 1rem + 4.2vw, 4.5rem);
+  --text-hero--line-height: 1.02;
+  --text-hero--letter-spacing: -0.035em;
+  --text-page: clamp(2.125rem, 1.4rem + 3.6vw, 4rem);
+  --text-page--line-height: 1.06;
+  --text-page--letter-spacing: -0.03em;
+  --text-section: clamp(1.875rem, 1.45rem + 1.9vw, 3rem);
+  --text-section--line-height: 1.1;
+  --text-section--letter-spacing: -0.025em;
+  --text-lead: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+  --text-lead--line-height: 1.6;
+}
+
+@layer base {
+  * {
+    border-color: var(--line);
+  }
+
+  html {
+    scroll-padding-top: 6rem;
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    overflow-wrap: break-word;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: #ffffff;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+}
+
+/* The page sheet: one ruled frame that every section shares. */
+@utility sheet {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 82rem;
+  padding-inline: clamp(1.25rem, 4vw, 4rem);
+}
+
+/* Navy band used by the closing call to action, in both themes. */
+@utility band-navy {
+  --foreground: #f8fafc;
+  --muted: #a9b6c8;
+  --line: #2a3a53;
+  --line-strong: #7b8aa0;
+  --accent-text: #2ba69c;
+  background: #101c2e;
+  color: #f8fafc;
+}
+
+/*
+ * The corner cut comes from the logo's 45-degree shoulder. It is drawn on a layer behind the
+ * label so that the focus outline of the control itself is never clipped.
+ */
+@utility cut-corner {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--cut-fill);
+    clip-path: polygon(0 0, calc(100% - 0.75rem) 0, 100% 0.75rem, 100% 100%, 0 100%);
+    transition: background-color 150ms ease;
+  }
+}
+
+/* A teal wedge that grows into the top corner of a hovered cell. */
+@utility wedge {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+    background: var(--accent);
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+    transform: scale(0);
+    transform-origin: top right;
+    transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    pointer-events: none;
+  }
+  &:hover::after,
+  &:focus-within::after {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Hero drawing: every stroke has pathLength 1, so one rule draws them all. */
+  .draw {
+    stroke-dasharray: 1;
+    animation: draw 900ms cubic-bezier(0.6, 0, 0.2, 1) backwards;
+    animation-delay: var(--delay, 0ms);
+  }
+  .appear {
+    animation: appear 500ms ease backwards;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  /* Scroll reveals need no script. Browsers without support simply show the content. */
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(1.5rem);
+  }
+}
+
+@layer components {
+  /* Long-form writing: case studies and articles. */
+  .prose {
+    color: var(--muted);
+    font-size: 1.0625rem;
+    line-height: 1.75;
+
+    & > * + * {
+      margin-top: 1.25em;
+    }
+    & > :first-child {
+      margin-top: 0;
+    }
+    & h2,
+    & h3 {
+      color: var(--foreground);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+    & h2 {
+      font-size: 1.75rem;
+      margin-top: 2.25em;
+    }
+    & h3 {
+      font-size: 1.25rem;
+      margin-top: 2em;
+    }
+    & strong {
+      color: var(--foreground);
+      font-weight: 600;
+    }
+    & a {
+      color: var(--accent-text);
+      text-decoration: underline;
+      text-underline-offset: 0.2em;
+    }
+    & ul:not(.not-prose *),
+    & ol:not(.not-prose *) {
+      padding-left: 1.25rem;
+    }
+    & ul:not(.not-prose *) {
+      list-style: square;
+    }
+    & ol:not(.not-prose *) {
+      list-style: decimal;
+    }
+    & li + li:not(.not-prose *) {
+      margin-top: 0.5em;
+    }
+    & li::marker {
+      color: var(--accent-text);
+    }
+    & blockquote {
+      border-block: 1px solid var(--line);
+      color: var(--foreground);
+      padding-block: 1rem;
+    }
+    & :not(pre) > code {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: var(--foreground);
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      padding: 0.1em 0.35em;
+    }
+    & pre {
+      background: #101c2e;
+      border: 1px solid var(--line);
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      line-height: 1.7;
+      overflow-x: auto;
+      padding-block: 1.25rem;
+    }
+    & pre code {
+      display: grid;
+      min-width: max-content;
+    }
+    & pre [data-line] {
+      padding-inline: 1.25rem;
+    }
+    & pre [data-highlighted-line] {
+      background: rgb(43 166 156 / 0.16);
+    }
+    & figure[data-rehype-pretty-code-figure] figcaption {
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      margin-bottom: 0.5rem;
+    }
+  }
+
+  /* Shiki sets token colours inline; plain tokens inherit this. */
+  .prose pre code {
+    color: #e6edf3;
+  }
+}

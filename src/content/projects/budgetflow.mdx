@@ -1,0 +1,137 @@
+---
+name: BudgetFlow
+summary: A personal finance platform that turns bank statements into budgets, cash-flow forecasts and a financial health score you can check by hand.
+category: financial-technology
+status: active
+technologies: [TypeScript, React, Node.js, Express, MongoDB, Docker]
+order: 1
+---
+
+## Engineering problem
+
+A bank statement records what already happened. The useful questions are about what happens next: whether the balance will last until payday, which budget is about to run out, and what one large purchase does to the next three months.
+
+Answering them means solving a few smaller problems first. Statement exports differ from bank to bank in delimiters, date formats and the way they mark a debit. Transactions arrive without categories. And any figure the software produces has to be explainable, because people make real decisions with it.
+
+## Solution overview
+
+BudgetFlow imports CSV, OFX and QFX statements, previews the result, flags likely duplicates and suggests a category for each row. From those transactions it works out monthly summaries, budgets, savings goals, a cash-flow forecast and a health score from 0 to 100.
+
+Amounts default to South African rand, and the importer reads dates as day first, as South African banks write them.
+
+## Architecture
+
+<LayerDiagram
+  caption="The Express API is the only part of the system that talks to the database."
+  layers={[
+    {
+      name: "Web client",
+      note: "React, Vite",
+      parts: ["Dashboard", "Import", "Forecast", "Reports"],
+    },
+    {
+      name: "API",
+      note: "Express, Zod",
+      parts: ["Authentication", "Plan checks", "CRUD routes", "Statement import"],
+    },
+    {
+      name: "Services",
+      note: "TypeScript functions",
+      parts: ["Importer", "Categoriser", "Analytics", "Debt planner"],
+    },
+    {
+      name: "Store interface",
+      note: "9 operations",
+      parts: ["MongoDB store", "In-memory store"],
+    },
+  ]}
+/>
+
+The browser never reaches the database directly. Every request passes through the API, which identifies the caller, checks the account's role and plan, and validates the body before a service runs.
+
+The analytics services take plain data and return plain data. They do not know about Express or MongoDB, so they can be tested without starting either.
+
+## Technology stack
+
+| Part       | Choice                | Role                                                  |
+| ---------- | --------------------- | ----------------------------------------------------- |
+| Client     | React, Vite, Recharts | Interface and charts                                  |
+| API        | Node.js, Express      | Authentication, routing, business rules               |
+| Validation | Zod                   | Checks user input before it is written                |
+| Database   | MongoDB               | One collection per record type, indexed by owner      |
+| Packaging  | Docker                | Multi-stage API image that runs as a non-root user    |
+| Tests      | Node.js test runner   | Importer, forecasting, scoring, authentication, roles |
+
+## Technical challenges
+
+### Reading numbers from any bank
+
+`1,234.56` and `1.234,56` are the same amount written under different conventions, and some exports show a debit as `(150.00)` or `150.00 DR`. The importer decides which character is the decimal mark by finding the one that appears last.
+
+```ts title="importer.ts"
+// "1 234,56" / "1.234,56" (comma decimal) vs "1,234.56"
+const lastComma = s.lastIndexOf(",");
+const lastDot = s.lastIndexOf(".");
+if (lastComma > lastDot) s = s.replace(/\./g, "").replace(",", ".");
+else s = s.replace(/,/g, "");
+```
+
+CSV rows without a usable date, amount or description are counted as skipped and reported, so a partial import is never silent.
+
+### Forecasting without being misled by one purchase
+
+The forecast starts from today's balance, adds scheduled income and bills on their dates, then subtracts an estimate of everyday spending. That estimate comes from the last 90 days, excludes anything already on the recurring schedule, and drops the largest 5% of purchases so that one unusual month does not distort the next three.
+
+```ts title="analytics.ts"
+// Trim the top 5% to avoid one-off purchases skewing the daily average.
+const amounts = everyday.map((t) => -t.amount).sort((a, b) => a - b);
+const keep = amounts.slice(0, Math.max(1, Math.floor(amounts.length * 0.95)));
+const baseDaily = amounts.length ? sum(keep) / 90 : 0;
+```
+
+### Importing the same statement twice
+
+Statement periods overlap. The automated import endpoint compares each row's date, amount and description with what is already stored, so sending the same file again adds nothing. Recurring transactions use their schedule and date in the same way, which makes catching up on missed ones safe to repeat.
+
+## Key design decisions
+
+### One store interface, two implementations
+
+All persistence goes through a small interface with a MongoDB version and an in-memory version. The project runs from a fresh clone with no database, and tests exercise the real routes against the in-memory store.
+
+Ownership is part of the interface: every method takes the owner's id first. A route cannot ask for "a transaction", only for a transaction that belongs to someone.
+
+```ts title="store/types.ts"
+export interface Store {
+  list<T>(uid: string, coll: Collection): Promise<T[]>;
+  get<T>(uid: string, coll: Collection, id: string): Promise<T | null>;
+  update<T>(
+    uid: string,
+    coll: Collection,
+    id: string,
+    patch: Partial<T>,
+  ): Promise<T | null>;
+  remove(uid: string, coll: Collection, id: string): Promise<boolean>;
+  // ...
+}
+```
+
+### A score that explains itself
+
+The health score is a weighted sum of four measures: savings rate (30%), emergency cover (30%), budget discipline (25%) and goal progress (15%). Each one returns its own score and a sentence explaining it. A statistical model might fit better, but nobody could check its answer.
+
+### Rules enforced on the server
+
+Roles and plans are checked by the API. The interface hides what an account cannot use, but that is a courtesy and not the control.
+
+### Simple reads over early optimisation
+
+Dashboard and report requests load one person's records and calculate in memory. That keeps the calculations simple and testable at the size of one person's finances. It would need to change for accounts with very long histories.
+
+## Lessons learned
+
+- **Keep calculations away from the framework.** Forecasts, scores and debt plans are functions of their input, which makes them the easiest part of the system to test.
+- **Make imports safe to repeat.** Overlapping statements are normal use, so detecting duplicates belongs in the design and not in a later fix.
+- **Say what the software left out.** Reporting skipped rows, and naming the limits of a forecast, matters as much as the figures it does produce.
+
+BudgetFlow is still in development. Payments, bank synchronisation and shared household budgets are not built yet.

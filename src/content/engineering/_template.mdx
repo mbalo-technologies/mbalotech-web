@@ -1,0 +1,31 @@
+---
+# Copy this file to <slug>.mdx in the same folder. The file name becomes the address.
+# Files that start with "_" are never published.
+title: Article title
+summary: One or two sentences, up to 240 characters. Used in listings and search results.
+# software-architecture | systems-programming | distributed-systems | financial-technology
+# performance-engineering | computer-graphics | developer-tools
+category: software-architecture
+published: 2027-01-01
+# Drafts are visible with "pnpm dev" and hidden from production builds.
+draft: true
+---
+
+Opening paragraph.
+
+## First section
+
+Second and third level headings build the table of contents.
+
+```ts title="example.ts" {2}
+const input = [3, 1, 2];
+const sorted = input.toSorted(); // {2} above highlights this line
+```
+
+<LayerDiagram
+  caption="Architecture diagrams are available in every article."
+  layers={[
+    { name: "Client", parts: ["Web"] },
+    { name: "Server", note: "optional note", parts: ["API", "Worker"] },
+  ]}
+/>

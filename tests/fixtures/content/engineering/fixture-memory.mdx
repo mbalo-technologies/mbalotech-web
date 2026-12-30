@@ -1,0 +1,28 @@
+---
+title: Fixture on memory layout
+summary: Test article. Never part of the published site.
+category: systems-programming
+published: 2026-02-10
+---
+
+Opening paragraph with a [link](/projects).
+
+## Cache lines
+
+```rust title="layout.rs" {2}
+struct Particle {
+    position: [f32; 3],
+}
+```
+
+### Alignment
+
+Some text with `inline code`.
+
+| Size | Cost |
+| ---- | ---- |
+| 64   | 1    |
+
+## Results
+
+Closing paragraph.
